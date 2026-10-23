@@ -183,3 +183,9 @@ data/
 
 models/
 *.pth
+
+# Frontend data snapshots (regenerate with src/visualization/export_frontend_snapshot.py)
+src/client/public/pems-la/forecasts/
+src/client/public/pems-la/detector-segments.geojson
+src/client/public/pems-la/road-network.geojson
+src/client/public/pems-la/stations.geojson

@@ -1,0 +1,1 @@
+{"model":"Simplified Transformer with seasonal residual and time features","test_mae":30.29,"test_rmse":68.9,"station_count":1913,"forecast_steps":144,"forecast_horizon_hours":12,"cadence_minutes":5,"evaluation_scope":"Reported final main-model test result (70/10/20 split)."}

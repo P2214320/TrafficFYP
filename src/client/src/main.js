@@ -104,6 +104,7 @@ import VirtualScroller from 'primevue/virtualscroller';
 import BlockViewer from '@/components/BlockViewer.vue';
 
 import '@/assets/styles.scss';
+import 'leaflet/dist/leaflet.css';
 
 const app = createApp(App);
 
