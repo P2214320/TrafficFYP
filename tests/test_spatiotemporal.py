@@ -9,7 +9,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from src.spatiotemporal.data import DAY, prepare_frame
-from src.spatiotemporal.models import ModelConfig, TrafficST
+from src.spatiotemporal.models import ModelConfig, TrafficST, build_model
 from src.spatiotemporal.experiment import train_one, Scores
 
 
@@ -75,10 +75,10 @@ class TrafficTests(unittest.TestCase):
     def test_shapes_and_gradients(self):
         data = self.bundle()
         batch = next(iter(DataLoader(data.train, batch_size=2)))
-        for arch in ("pdformer_lite", "sparse_gnn", "patch_time_only"):
+        for arch in ("pdformer_lite", "sparse_gnn", "patch_time_only", "legacy_transformer"):
             cfg = ModelConfig(architecture=arch, history=24, horizon=12, patch=6,
                               hidden=8, heads=2, layers=1, node_chunk=2)
-            model = TrafficST(cfg, data.geo, data.sem)
+            model = build_model(cfg, data.geo, data.sem)
             y = model(batch["x"], batch["past_codes"], batch["seasonal"])
             self.assertEqual(tuple(y.shape), (2, 12, 4))
             torch.testing.assert_close(y, batch["seasonal"])
@@ -92,6 +92,22 @@ class TrafficTests(unittest.TestCase):
             self.assertTrue(all(torch.isfinite(g).all() for g in grads))
             if arch == "pdformer_lite":
                 self.assertGreater(model.blocks[0].geo.query.weight.grad.abs().sum().item(), 0)
+
+    def test_full_network_long_horizon_shape(self):
+        # CPU forward smoke test, not a full training or memory benchmark.
+        nodes = 1913
+        ids = np.arange(nodes)
+        graph = np.stack([ids, (ids + 1) % nodes], axis=1)
+        cfg = ModelConfig(history=288, horizon=144, patch=12, hidden=8,
+                          heads=2, layers=1, node_chunk=128)
+        model = TrafficST(cfg, graph, graph).eval()
+        with torch.no_grad():
+            x = torch.zeros(1, 288, nodes, 2)
+            codes = torch.arange(288).unsqueeze(0)
+            baseline = torch.ones(1, 144, nodes)
+            pred = model(x, codes, baseline)
+        self.assertEqual(tuple(pred.shape), (1, 144, nodes))
+        torch.testing.assert_close(pred, baseline)
 
     def test_masked_metrics(self):
         scores = Scores(2)

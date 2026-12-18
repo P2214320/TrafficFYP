@@ -29,7 +29,7 @@ class ModelConfig:
     residual: bool = True
 
     def validate(self):
-        if self.architecture not in ("pdformer_lite", "sparse_gnn", "patch_time_only"):
+        if self.architecture not in ("pdformer_lite", "sparse_gnn", "patch_time_only", "legacy_transformer"):
             raise ValueError("unknown architecture")
         if min(self.history, self.horizon, self.patch, self.hidden,
                self.heads, self.layers, self.node_chunk) <= 0:
@@ -193,3 +193,31 @@ class TrafficST(nn.Module):
         summary = torch.cat((z[:, -1], z.mean(dim=1)), dim=-1)
         forecast = self.head(summary).transpose(1, 2)
         return forecast + seasonal if cfg.residual else forecast
+
+
+class LegacyControl(nn.Module):
+    """Existing TrafficTransformer retrained on the new observed-only protocol."""
+    def __init__(self, config, geo, sem):
+        super().__init__()
+        from src.model import TrafficTransformer
+        config.validate()
+        if config.history < config.horizon:
+            raise ValueError("legacy Transformer requires history >= horizon")
+        self.config = config
+        self.legacy = TrafficTransformer(num_stations=len(geo), input_steps=config.history,
+                                         forecast_steps=config.horizon, d_model=128,
+                                         nhead=8, num_encoder_layers=3,
+                                         dim_feedforward=512, dropout=.1, spatial_mode="none")
+
+    def forward(self, x, past_codes, seasonal):
+        flow = x[..., 0]
+        steps = torch.arange(1, self.config.horizon + 1, device=x.device)
+        future_codes = (past_codes[:, -1, None] + steps[None, :]) % (7 * 288)
+        prediction = self.legacy(flow, past_codes // 12, future_codes // 12)
+        residual = prediction - flow[:, :self.config.horizon, :]
+        return residual + seasonal if self.config.residual else residual
+
+
+def build_model(config: ModelConfig, geo, sem):
+    return (LegacyControl(config, geo, sem) if config.architecture == "legacy_transformer"
+            else TrafficST(config, geo, sem))

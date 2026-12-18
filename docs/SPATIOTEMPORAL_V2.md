@@ -24,6 +24,9 @@ because its missing-value and forecast-origin policies are different.
   Patch-level temporal attention learns history. A shared per-station head
   predicts all requested future steps; the default learns corrections to
   yesterday's flow. The epoch-zero checkpoint matches seasonal naive.
+- **legacy_transformer**: wraps the existing time-only Transformer (128 hidden,
+  8 heads, 3 layers), retrained under the new observation mask and chronological
+  protocol. This compares the actual old architecture rather than stale scores.
 - **patch_time_only**: same patching, embeddings and forecast head, without
   explicit spatial attention; isolates the spatial module on the SAME data.
 - **sparse_gnn**: sparse mean aggregation over geographic and semantic graphs
@@ -85,13 +88,14 @@ python -m unittest discover -s tests -p test_spatiotemporal.py -v
 ```
 
 Pilot **same 288-step history**, forecast 12 steps (1 hour), 32 contiguous
-stations, stride 12, three models:
+stations, stride 12, four models:
 
 ```powershell
 python -m src.spatiotemporal.experiment --run-name pilot_pd_h12 --architecture pdformer_lite --horizon 12
 python -m src.spatiotemporal.experiment --run-name pilot_time_h12 --architecture patch_time_only --horizon 12
 python -m src.spatiotemporal.experiment --run-name pilot_gnn_h12 --architecture sparse_gnn --horizon 12
-python -m src.spatiotemporal.compare experiments/spatiotemporal/pilot_pd_h12 experiments/spatiotemporal/pilot_time_h12 experiments/spatiotemporal/pilot_gnn_h12
+python -m src.spatiotemporal.experiment --run-name pilot_legacy_h12 --architecture legacy_transformer --horizon 12
+python -m src.spatiotemporal.compare experiments/spatiotemporal/pilot_pd_h12 experiments/spatiotemporal/pilot_time_h12 experiments/spatiotemporal/pilot_gnn_h12 experiments/spatiotemporal/pilot_legacy_h12
 ```
 
 A 12-hour experiment should retain the same corridor and settings (do not
@@ -101,7 +105,8 @@ choose models using test scores). Evaluate the original project goal:
 python -m src.spatiotemporal.experiment --run-name pilot_pd_h144 --architecture pdformer_lite --horizon 144
 python -m src.spatiotemporal.experiment --run-name pilot_time_h144 --architecture patch_time_only --horizon 144
 python -m src.spatiotemporal.experiment --run-name pilot_gnn_h144 --architecture sparse_gnn --horizon 144
-python -m src.spatiotemporal.compare experiments/spatiotemporal/pilot_pd_h144 experiments/spatiotemporal/pilot_time_h144 experiments/spatiotemporal/pilot_gnn_h144
+python -m src.spatiotemporal.experiment --run-name pilot_legacy_h144 --architecture legacy_transformer --horizon 144
+python -m src.spatiotemporal.compare experiments/spatiotemporal/pilot_pd_h144 experiments/spatiotemporal/pilot_time_h144 experiments/spatiotemporal/pilot_gnn_h144 experiments/spatiotemporal/pilot_legacy_h144
 ```
 
 Test alternative horizons (36/72) separately and compare matched histories,

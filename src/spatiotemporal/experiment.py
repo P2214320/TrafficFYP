@@ -18,7 +18,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from .data import load_bundle
-from .models import ModelConfig, TrafficST
+from .models import ModelConfig, build_model
 
 
 def seed_everything(seed):
@@ -177,7 +177,7 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=Path("data/data_processed/pems_la.csv"))
     parser.add_argument("--run-name", required=True)
-    parser.add_argument("--architecture", choices=["pdformer_lite", "sparse_gnn", "patch_time_only"],
+    parser.add_argument("--architecture", choices=["pdformer_lite", "sparse_gnn", "patch_time_only", "legacy_transformer"],
                         default="pdformer_lite")
     parser.add_argument("--history", type=int, default=288)
     parser.add_argument("--horizon", type=int, default=144)
@@ -247,7 +247,7 @@ def main(argv=None):
             "evaluation_protocol": "observed-only original-unit MAE/RMSE, validation MAE selection"}
     (run_dir / "config.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
     print(f"device={device} stations={len(data.stations)} windows={info['windows']}", flush=True)
-    model = TrafficST(cfg, data.geo, data.sem).to(device)
+    model = build_model(cfg, data.geo, data.sem).to(device)
     results = train_one(model, data, device=device, batch_size=args.batch_size,
                         epochs=args.epochs, patience=args.patience, lr=args.lr, seed=args.seed,
                         run_dir=run_dir, horizon=args.horizon, max_batches=args.max_batches)
