@@ -1,0 +1,29 @@
+name: Spatiotemporal model checks
+on:
+  push:
+    branches:
+      - "research/spatiotemporal-v2"
+    paths:
+      - "src/spatiotemporal/**"
+      - "tests/test_spatiotemporal.py"
+      - ".github/workflows/spatiotemporal_checks.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install CPU test dependencies
+        run: |
+          python -m pip install numpy pandas
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Compile all new Python modules
+        run: python -m compileall -q src/spatiotemporal tests/test_spatiotemporal.py
+      - name: Synthetic regression tests
+        run: python -m unittest discover -s tests -p test_spatiotemporal.py -v

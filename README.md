@@ -165,3 +165,8 @@ async def predict_travel_times_service(route: str, hours: int):
 
     return {'predictions': predictions}
 ```
+
+
+## Spatio-temporal research track (v2)
+
+See [the architecture, fair evaluation protocol and training runbook](docs/SPATIOTEMPORAL_V2.md). Existing checkpoints, results, and frontend remain unchanged until a new model is validated.
